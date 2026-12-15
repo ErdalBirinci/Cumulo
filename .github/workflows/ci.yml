@@ -1,0 +1,119 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate the Prisma client
+        # The client must exist before any typecheck or test that imports @cumulo/db.
+        run: npx prisma generate
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Test
+        run: npm test
+
+      - name: Build the web app
+        # The build needs no secrets: env.ts skips the production secret check while building.
+        run: npm run build
+
+  e2e:
+    # Starts a real Postgres and Redis, builds the app, then runs the Playwright smoke test
+    # (sign in, settings, index delete, audit entry) against the production server.
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: cumulo
+          POSTGRES_PASSWORD: cumulo
+          POSTGRES_DB: cumulo
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U cumulo"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      NODE_ENV: production
+      APP_URL: http://localhost:3000
+      BETTER_AUTH_URL: http://localhost:3000
+      BETTER_AUTH_TRUSTED_ORIGINS: http://localhost:3000
+      # Test-only values. They are not secrets and must never be used outside CI.
+      BETTER_AUTH_SECRET: ci-only-better-auth-secret-not-used-anywhere-else
+      TOKEN_ENCRYPTION_KEYS: '{"1":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="}'
+      TOKEN_ENCRYPTION_CURRENT_KEY_VERSION: "1"
+      DATABASE_URL: postgresql://cumulo:cumulo@localhost:5432/cumulo?schema=public
+      REDIS_URL: redis://localhost:6379
+      E2E_BASE_URL: http://localhost:3000
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate the Prisma client
+        run: npx prisma generate
+
+      - name: Apply database migrations
+        run: npx prisma migrate deploy
+
+      - name: Install the Playwright browser
+        run: npx playwright install --with-deps chromium
+
+      - name: Build the web app
+        run: npm run build
+
+      - name: Run the end-to-end smoke test
+        # Playwright starts `npm run start` itself and waits for /api/health.
+        run: npm run test:e2e
+
+      - name: Keep the Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7

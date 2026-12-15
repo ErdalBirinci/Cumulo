@@ -1,0 +1,92 @@
+# Local development stack for Cumulo.
+# Docker is not installed on this machine yet, so these services are untested here.
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: cumulo-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: cumulo
+      POSTGRES_PASSWORD: cumulo
+      POSTGRES_DB: cumulo
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - cumulo-postgres-data:/var/lib/postgresql/data
+      - ./infra/postgres/init.sql:/docker-entrypoint-initdb.d/00-extensions.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cumulo -d cumulo"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: cumulo-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - cumulo-redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  web:
+    build:
+      context: .
+      dockerfile: infra/Dockerfile
+      target: web
+    container_name: cumulo-web
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      APP_URL: ${APP_URL:-http://localhost:3000}
+      DATABASE_URL: postgresql://cumulo:cumulo@postgres:5432/cumulo?schema=public
+      REDIS_URL: redis://redis:6379
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET}
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://localhost:3000}
+      BETTER_AUTH_TRUSTED_ORIGINS: ${BETTER_AUTH_TRUSTED_ORIGINS:-http://localhost:3000}
+      GOOGLE_OAUTH_CLIENT_ID: ${GOOGLE_OAUTH_CLIENT_ID:-}
+      GOOGLE_OAUTH_CLIENT_SECRET: ${GOOGLE_OAUTH_CLIENT_SECRET:-}
+      MICROSOFT_OAUTH_CLIENT_ID: ${MICROSOFT_OAUTH_CLIENT_ID:-}
+      MICROSOFT_OAUTH_CLIENT_SECRET: ${MICROSOFT_OAUTH_CLIENT_SECRET:-}
+      MICROSOFT_OAUTH_TENANT_ID: ${MICROSOFT_OAUTH_TENANT_ID:-common}
+      TOKEN_ENCRYPTION_KEYS: ${TOKEN_ENCRYPTION_KEYS}
+      TOKEN_ENCRYPTION_CURRENT_KEY_VERSION: ${TOKEN_ENCRYPTION_CURRENT_KEY_VERSION:-1}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: ["node_modules/.bin/prisma", "migrate", "deploy"]
+
+  worker:
+    build:
+      context: .
+      dockerfile: infra/Dockerfile
+      target: worker
+    container_name: cumulo-worker
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      APP_URL: ${APP_URL:-http://localhost:3000}
+      DATABASE_URL: postgresql://cumulo:cumulo@postgres:5432/cumulo?schema=public
+      REDIS_URL: redis://redis:6379
+      TOKEN_ENCRYPTION_KEYS: ${TOKEN_ENCRYPTION_KEYS}
+      TOKEN_ENCRYPTION_CURRENT_KEY_VERSION: ${TOKEN_ENCRYPTION_CURRENT_KEY_VERSION:-1}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      CRON_SECRET: ${CRON_SECRET:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+volumes:
+  cumulo-postgres-data:
+  cumulo-redis-data:

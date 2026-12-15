@@ -1,0 +1,490 @@
+// Cumulo — Phase 0 draft of the data model.
+// Validated with `prisma validate` once Phase 1 installs the CLI.
+//
+// Conventions:
+// - snake_case in the database, camelCase in TypeScript.
+// - Every user-owned row carries userId. Repositories in packages/db are the only place that may
+//   query without an explicit userId, and they always add one.
+// - Provider keys are plain strings so that a new adapter never needs a migration.
+
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  url        = env("DATABASE_URL")
+  extensions = [pgTrgm(map: "pg_trgm"), unaccent(map: "unaccent")]
+}
+
+// ---------------------------------------------------------------------------
+// Auth (owned by Better Auth). Tokens for file providers are NOT stored here —
+// they live encrypted in CloudAccount. Login tokens are not persisted.
+// ---------------------------------------------------------------------------
+
+model User {
+  id                String    @id @default(uuid()) @db.Uuid
+  email             String    @unique @db.Citext
+  emailVerified     Boolean   @default(false) @map("email_verified")
+  name              String?
+  image             String?
+  locale            String    @default("en")
+  passwordHash      String?   @map("password_hash")
+  twoFactorEnabled  Boolean   @default(false) @map("two_factor_enabled")
+  lastLoginAt       DateTime? @map("last_login_at")
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @updatedAt @map("updated_at")
+
+  sessions          Session[]
+  authAccounts      AuthAccount[]
+  twoFactors        TwoFactor[]
+  cloudAccounts     CloudAccount[]
+  files             File[]
+  favorites         Favorite[]
+  recentItems       RecentItem[]
+  shareLinks        ShareLink[]
+  syncRuns          SyncRun[]
+  transfers         TransferJob[]
+  duplicateSkips    DuplicateDismissal[]
+  auditLogs         AuditLog[]
+  privacyRequests   PrivacyRequest[]
+
+  @@map("user")
+}
+
+model Session {
+  id        String   @id
+  token     String   @unique
+  userId    String   @map("user_id") @db.Uuid
+  expiresAt DateTime @map("expires_at")
+  ipAddress String?  @map("ip_address")
+  userAgent String?  @map("user_agent")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("session")
+}
+
+// Field names must match what Better Auth writes. Sign-in tokens live here (encrypted by the
+// adapter option encryptOAuthTokens). Storage-provider tokens NEVER live here — they are
+// encrypted with the Cumulo key ring and stored on CloudAccount.
+model AuthAccount {
+  id                    String    @id @default(uuid())
+  userId                String    @map("user_id") @db.Uuid
+  providerId            String    @map("provider_id") // "google" | "microsoft" | "credential"
+  accountId             String    @map("account_id")
+  accessToken           String?   @map("access_token") @db.Text
+  refreshToken          String?   @map("refresh_token") @db.Text
+  idToken               String?   @map("id_token") @db.Text
+  accessTokenExpiresAt  DateTime? @map("access_token_expires_at")
+  refreshTokenExpiresAt DateTime? @map("refresh_token_expires_at")
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now()) @map("created_at")
+  updatedAt             DateTime  @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([providerId, accountId])
+  @@index([userId])
+  @@map("auth_account")
+}
+
+model Verification {
+  id         String   @id @default(uuid())
+  identifier String
+  value      String
+  expiresAt  DateTime @map("expires_at")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  @@index([identifier])
+  @@map("verification")
+}
+
+// TOTP secret and backup codes come from the Better Auth two-factor plugin.
+// The secret is stored encrypted by the plugin's own encryption, which uses BETTER_AUTH_SECRET.
+model TwoFactor {
+  id                      String    @id @default(uuid())
+  userId                  String    @map("user_id") @db.Uuid
+  secret                  String
+  backupCodes             String    @map("backup_codes")
+  verified                Boolean   @default(false)
+  // Better Auth's two-factor plugin validates these two columns at runtime and locks out
+  // repeated bad codes. Removing them breaks sign-in with 2FA on.
+  failedVerificationCount Int       @default(0) @map("failed_verification_count")
+  lockedUntil             DateTime? @map("locked_until")
+  createdAt               DateTime  @default(now()) @map("created_at")
+  updatedAt               DateTime  @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("two_factor")
+}
+
+// ---------------------------------------------------------------------------
+// Connected storage accounts
+// ---------------------------------------------------------------------------
+
+enum CloudAccountStatus {
+  ACTIVE
+  REAUTH_REQUIRED // refresh token rejected; user must reconnect
+  RATE_LIMITED    // backoff gate is open, informational only
+  ERROR           // last sync failed repeatedly
+  DISCONNECTING   // revocation or purge in progress
+}
+
+model CloudAccount {
+  id                String             @id @default(uuid()) @db.Uuid
+  userId            String             @map("user_id") @db.Uuid
+  provider          String // registry key: "google-drive" | "dropbox" | "onedrive"
+  providerAccountId String             @map("provider_account_id")
+  displayName       String             @map("display_name")
+  email             String?
+  avatarUrl         String?            @map("avatar_url")
+  status            CloudAccountStatus @default(ACTIVE)
+  scopes            String[]           @default([])
+
+  // AES-256-GCM envelope: "v1:<keyVersion>:<b64iv>:<b64tag>:<b64ciphertext>".
+  // AAD is bound to this row's id, so a token cannot be copied to another account row.
+  accessTokenEnc    String?            @map("access_token_enc")
+  refreshTokenEnc   String?            @map("refresh_token_enc")
+  tokenExpiresAt    DateTime?          @map("token_expires_at")
+  refreshFailures   Int                @default(0) @map("refresh_failures")
+  lastRefreshedAt   DateTime?          @map("last_refreshed_at")
+
+  // Provider delta cursor (Drive startPageToken, Dropbox cursor, Graph delta link).
+  syncCursor        String?            @map("sync_cursor") @db.Text
+  // Resumable full-walk cursor: {version, current, queue, pageToken, skip, walkStartedAt}.
+  // Written after every page, cleared when a walk reaches the end. Null means no walk in progress.
+  walkCursor        Json?              @map("walk_cursor")
+  lastFullSyncAt    DateTime?          @map("last_full_sync_at")
+  lastDeltaSyncAt   DateTime?          @map("last_delta_sync_at")
+  syncError         String?            @map("sync_error")
+
+  quotaUsedBytes    BigInt?            @map("quota_used_bytes")
+  quotaTotalBytes   BigInt?            @map("quota_total_bytes")
+  quotaCheckedAt    DateTime?          @map("quota_checked_at")
+
+  createdAt         DateTime           @default(now()) @map("created_at")
+  updatedAt         DateTime           @updatedAt @map("updated_at")
+  disconnectedAt    DateTime?          @map("disconnected_at")
+
+  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  files         File[]
+  webhooks      WebhookChannel[]
+  syncRuns      SyncRun[]
+  transfersIn   TransferJob[] @relation("TransferTarget")
+
+  @@unique([userId, provider, providerAccountId])
+  @@index([userId, provider])
+  @@map("cloud_account")
+}
+
+// Push-notification subscriptions (Drive channels, Graph subscriptions).
+model WebhookChannel {
+  id             String        @id @default(uuid()) @db.Uuid
+  userId         String        @map("user_id") @db.Uuid
+  accountId      String        @map("account_id") @db.Uuid
+  provider       String
+  externalId     String        @map("external_id") // channel id / subscription id
+  resourceId     String?       @map("resource_id")
+  expiresAt      DateTime      @map("expires_at")
+  lastNotifiedAt DateTime?     @map("last_notified_at")
+  createdAt      DateTime      @default(now()) @map("created_at")
+
+  account CloudAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, externalId])
+  @@index([expiresAt])
+  @@map("webhook_channel")
+}
+
+// ---------------------------------------------------------------------------
+// Metadata index
+// ---------------------------------------------------------------------------
+
+model File {
+  id                 String    @id @default(uuid()) @db.Uuid
+  userId             String    @map("user_id") @db.Uuid
+  accountId          String    @map("account_id") @db.Uuid
+  providerFileId     String    @map("provider_file_id")
+  name               String
+  nameLower          String    @map("name_lower") // for prefix search without a function index
+  isFolder           Boolean   @default(false) @map("is_folder")
+  mimeType           String?   @map("mime_type")
+  sizeBytes          BigInt?   @map("size_bytes")
+  providerModifiedAt DateTime? @map("provider_modified_at")
+  providerCreatedAt  DateTime? @map("provider_created_at")
+
+  // Self relation. parentProviderId holds the provider's own parent id so a sync can link children
+  // even when the parent row is not written yet.
+  parentId           String?   @map("parent_id") @db.Uuid
+  parentProviderId   String?   @map("parent_provider_id")
+  path               String?   @db.Text // materialized "/Photos/2026" for breadcrumbs fallback
+  depth              Int       @default(0)
+
+  checksum           String?
+  checksumKind       String?   @map("checksum_kind") // "md5" | "sha256" | "quickxor" | "dropbox-content-hash"
+  webUrl             String?   @map("web_url") @db.Text
+  iconUrl            String?   @map("icon_url")
+  inTrash            Boolean   @default(false) @map("in_trash")
+  isFavorite         Boolean   @default(false) @map("is_favorite")
+
+  // Maintained by the cumulo_file_search_vector trigger and read by raw SQL only. Prisma never
+  // writes it. GIN + trigram indexes are created in the initial migration.
+  searchVector       Unsupported("tsvector")? @map("search_vector")
+
+  syncedAt           DateTime  @default(now()) @map("synced_at")
+  createdAt          DateTime  @default(now()) @map("created_at")
+  updatedAt          DateTime  @updatedAt @map("updated_at")
+
+  user       User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  account    CloudAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  parent     File?        @relation("FolderContents", fields: [parentId], references: [id], onDelete: SetNull)
+  children   File[]       @relation("FolderContents")
+  shareLinks ShareLink[]
+  transfers  TransferJob[] @relation("TransferSource")
+  favorites  Favorite[]
+  recentItems RecentItem[]
+
+  @@unique([accountId, providerFileId])
+  @@index([userId, parentId])
+  @@index([userId, nameLower])
+  @@index([userId, inTrash])
+  @@index([userId, sizeBytes])
+  @@index([userId, providerModifiedAt])
+  @@index([accountId, parentProviderId])
+  @@index([checksumKind, checksum])
+  @@map("file")
+}
+
+model Favorite {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  fileId    String   @map("file_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  file File @relation(fields: [fileId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, fileId])
+  @@map("favorite")
+}
+
+model RecentItem {
+  userId     String   @map("user_id") @db.Uuid
+  fileId     String   @map("file_id") @db.Uuid
+  lastOpenedAt DateTime @default(now()) @map("last_opened_at")
+  openCount  Int      @default(1) @map("open_count")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  file File @relation(fields: [fileId], references: [id], onDelete: Cascade)
+
+  @@id([userId, fileId])
+  @@index([userId, lastOpenedAt])
+  @@map("recent_item")
+}
+
+model ShareLink {
+  id         String    @id @default(uuid()) @db.Uuid
+  userId     String    @map("user_id") @db.Uuid
+  fileId     String    @map("file_id") @db.Uuid
+  url        String    @db.Text
+  role       String    @default("viewer")
+  providerId String?   @map("provider_id") // provider-side share id, for later revocation
+  expiresAt  DateTime? @map("expires_at")
+  createdAt  DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  file File @relation(fields: [fileId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([fileId])
+  @@map("share_link")
+}
+
+// ---------------------------------------------------------------------------
+// Background work
+// ---------------------------------------------------------------------------
+
+enum SyncKind {
+  FULL
+  FOLDER
+  DELTA
+}
+
+enum SyncStatus {
+  QUEUED
+  RUNNING
+  SUCCEEDED
+  // The run stopped at its budget before it walked the whole account. Nothing was pruned and the
+  // walk cursor is kept, so the next run continues where this one stopped.
+  PARTIAL
+  FAILED
+  CANCELED
+}
+
+model SyncRun {
+  id          String     @id @default(uuid()) @db.Uuid
+  userId      String     @map("user_id") @db.Uuid
+  accountId   String     @map("account_id") @db.Uuid
+  kind        SyncKind
+  status      SyncStatus @default(QUEUED)
+  filesSeen   Int        @default(0) @map("files_seen")
+  filesChanged Int       @default(0) @map("files_changed")
+  filesDeleted Int       @default(0) @map("files_deleted")
+  error       String?
+  startedAt   DateTime?  @map("started_at")
+  finishedAt  DateTime?  @map("finished_at")
+  createdAt   DateTime   @default(now()) @map("created_at")
+
+  user    User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  account CloudAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@index([accountId, createdAt])
+  @@index([status])
+  @@map("sync_run")
+}
+
+enum TransferMode {
+  COPY
+  MOVE
+}
+
+enum TransferStatus {
+  QUEUED
+  RUNNING
+  PAUSED
+  SUCCEEDED
+  FAILED
+  CANCELED
+}
+
+model TransferJob {
+  id                String         @id @default(uuid()) @db.Uuid
+  userId            String         @map("user_id") @db.Uuid
+  sourceFileId      String         @map("source_file_id") @db.Uuid
+  sourceAccountId   String         @map("source_account_id") @db.Uuid
+  targetAccountId   String         @map("target_account_id") @db.Uuid
+  targetParentId    String?        @map("target_parent_id") // provider file id in the target account
+  mode              TransferMode
+  status            TransferStatus @default(QUEUED)
+  bytesTotal        BigInt?        @map("bytes_total")
+  bytesDone         BigInt         @default(0) @map("bytes_done")
+  attempts          Int            @default(0)
+  uploadSessionRef  String?        @map("upload_session_ref") @db.Text // provider resumable session uri/id
+  uploadOffset      BigInt?        @map("upload_offset")
+  resultFileId      String?        @map("result_file_id") @db.Uuid
+  lastErrorCode     String?        @map("last_error_code")
+  lastError         String?        @map("last_error")
+  createdAt         DateTime       @default(now()) @map("created_at")
+  updatedAt         DateTime       @updatedAt @map("updated_at")
+  finishedAt        DateTime?      @map("finished_at")
+
+  user    User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  source  File         @relation("TransferSource", fields: [sourceFileId], references: [id], onDelete: Cascade)
+  target  CloudAccount @relation("TransferTarget", fields: [targetAccountId], references: [id], onDelete: Cascade)
+
+  @@index([userId, status])
+  @@index([userId, createdAt])
+  @@map("transfer_job")
+}
+
+// Remembers a duplicate group the user chose to keep. The group key is the checksum when present,
+// otherwise "size:name-lower". Nothing is deleted by the detector; the user confirms every action.
+model DuplicateDismissal {
+  id          String   @id @default(uuid()) @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  groupKey    String   @map("group_key")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, groupKey])
+  @@map("duplicate_dismissal")
+}
+
+// ---------------------------------------------------------------------------
+// Audit and privacy
+// ---------------------------------------------------------------------------
+
+enum AuditAction {
+  LOGIN_SUCCEEDED
+  LOGIN_FAILED
+  LOGOUT
+  TWO_FACTOR_ENABLED
+  TWO_FACTOR_DISABLED
+  ACCOUNT_CONNECTED
+  ACCOUNT_DISCONNECTED
+  ACCOUNT_REAUTH_REQUIRED
+  FILE_DOWNLOADED
+  FILE_UPLOADED
+  FILE_RENAMED
+  FILE_MOVED
+  FILE_COPIED
+  FILE_TRASHED
+  FILE_DELETED
+  FILE_SHARED
+  TRANSFER_STARTED
+  TRANSFER_COMPLETED
+  TRANSFER_FAILED
+  DATA_EXPORTED
+  ACCOUNT_DELETED
+  INDEX_DELETED
+}
+
+model AuditLog {
+  id         String      @id @default(uuid()) @db.Uuid
+  userId     String?     @map("user_id") @db.Uuid // null after account deletion, see actorEmail
+  actorEmail String?     @map("actor_email")
+  action     AuditAction
+  targetType String?     @map("target_type") // "file" | "cloud_account" | "user"
+  targetId   String?     @map("target_id") @db.Text
+  // Redacted, small. Never tokens, never file contents, never share URLs in full.
+  metadata   Json?
+  ipAddress  String?     @map("ip_address")
+  userAgent  String?     @map("user_agent") @db.Text
+  createdAt  DateTime    @default(now()) @map("created_at")
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@index([action, createdAt])
+  @@map("audit_log")
+}
+
+enum PrivacyRequestType {
+  EXPORT
+  DELETE
+}
+
+enum PrivacyRequestStatus {
+  QUEUED
+  RUNNING
+  READY
+  COMPLETED
+  FAILED
+}
+
+model PrivacyRequest {
+  id          String               @id @default(uuid()) @db.Uuid
+  userId      String               @map("user_id") @db.Uuid
+  type        PrivacyRequestType
+  status      PrivacyRequestStatus @default(QUEUED)
+  resultRef   String?              @map("result_ref") // short-lived object key for the export archive
+  resultExpiresAt DateTime?        @map("result_expires_at")
+  error       String?
+  createdAt   DateTime             @default(now()) @map("created_at")
+  finishedAt  DateTime?            @map("finished_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("privacy_request")
+}

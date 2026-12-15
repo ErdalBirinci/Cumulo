@@ -1,0 +1,536 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Cumulo — All your clouds. One calm place.</title>
+    <meta
+      name="description"
+      content="Cumulo joins Google Drive, Dropbox and OneDrive into one calm browser. Read-only access, encrypted tokens, no file contents stored."
+    />
+    <meta property="og:title" content="Cumulo — All your clouds. One calm place." />
+    <meta
+      property="og:description"
+      content="Cumulo joins Google Drive, Dropbox and OneDrive into one calm browser."
+    />
+    <meta property="og:image" content="assets/og-en.png" />
+    <meta property="og:type" content="website" />
+    <link rel="icon" href="assets/og-en.png" />
+    <style>
+      :root {
+        --bg: #f2f9ff;
+        --fg: #0f172a;
+        --muted: #475569;
+        --card: rgba(255, 255, 255, 0.72);
+        --line: rgba(15, 23, 42, 0.1);
+        --accent: #0284c7;
+        --accent-2: #14b8a6;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #04101f;
+          --fg: #e2e8f0;
+          --muted: #94a3b8;
+          --card: rgba(255, 255, 255, 0.05);
+          --line: rgba(255, 255, 255, 0.12);
+          --accent: #38bdf8;
+          --accent-2: #5eead4;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+      }
+      body {
+        background: var(--bg);
+        color: var(--fg);
+        font-family:
+          ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+        line-height: 1.6;
+        -webkit-font-smoothing: antialiased;
+      }
+      .wrap {
+        max-width: 1040px;
+        margin: 0 auto;
+        padding: 0 24px;
+      }
+      header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 22px 0;
+      }
+      .brand {
+        font-weight: 700;
+        letter-spacing: -0.02em;
+        font-size: 1.15rem;
+        color: var(--fg);
+        text-decoration: none;
+      }
+      .brand span {
+        color: var(--accent);
+      }
+      nav a {
+        color: var(--muted);
+        text-decoration: none;
+        margin-left: 20px;
+        font-size: 0.95rem;
+      }
+      nav a:hover {
+        color: var(--fg);
+      }
+      .hero {
+        position: relative;
+        overflow: hidden;
+        border-radius: 24px;
+        border: 1px solid var(--line);
+        padding: 72px 28px 64px;
+        text-align: center;
+        background:
+          linear-gradient(180deg, rgba(217, 237, 255, 0.55), rgba(242, 249, 255, 0.15)),
+          url("assets/cumulus-day.jpg") center top / cover no-repeat;
+      }
+      @media (prefers-color-scheme: dark) {
+        .hero {
+          background:
+            linear-gradient(180deg, rgba(4, 16, 31, 0.45), rgba(4, 16, 31, 0.92)),
+            url("assets/cumulus-night.jpg") center top / cover no-repeat;
+        }
+      }
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        border: 1px solid var(--line);
+        background: var(--card);
+        border-radius: 999px;
+        padding: 5px 12px;
+        font-size: 0.78rem;
+        color: var(--accent);
+        backdrop-filter: blur(6px);
+      }
+      h1 {
+        margin: 22px auto 0;
+        max-width: 820px;
+        font-size: clamp(2.3rem, 6vw, 4rem);
+        line-height: 1.05;
+        letter-spacing: -0.045em;
+        font-weight: 650;
+      }
+      h1 span {
+        display: block;
+        background: linear-gradient(90deg, var(--accent), var(--accent-2), #6366f1);
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
+      }
+      .lead {
+        margin: 20px auto 0;
+        max-width: 640px;
+        font-size: 1.08rem;
+        color: var(--muted);
+      }
+      .cta {
+        display: flex;
+        gap: 12px;
+        justify-content: center;
+        flex-wrap: wrap;
+        margin-top: 32px;
+      }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 12px 22px;
+        border-radius: 12px;
+        text-decoration: none;
+        font-weight: 600;
+        font-size: 0.96rem;
+        border: 1px solid transparent;
+      }
+      .btn-primary {
+        background: linear-gradient(90deg, #0284c7, #14b8a6);
+        color: #fff;
+      }
+      .btn-outline {
+        border-color: var(--line);
+        background: var(--card);
+        color: var(--fg);
+        backdrop-filter: blur(6px);
+      }
+      .note {
+        margin-top: 22px;
+        font-size: 0.7rem;
+        letter-spacing: 0.18em;
+        text-transform: uppercase;
+        color: var(--muted);
+      }
+      section {
+        padding: 56px 0 8px;
+      }
+      .eyebrow {
+        font-size: 0.75rem;
+        text-transform: uppercase;
+        letter-spacing: 0.16em;
+        color: var(--accent);
+        margin: 0;
+      }
+      h2 {
+        margin: 8px 0 6px;
+        font-size: clamp(1.5rem, 3vw, 2rem);
+        letter-spacing: -0.03em;
+        line-height: 1.15;
+      }
+      .sub {
+        color: var(--muted);
+        max-width: 620px;
+        margin: 0;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+        gap: 14px;
+        margin-top: 26px;
+      }
+      .card {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        padding: 20px;
+      }
+      .card h3 {
+        margin: 0 0 6px;
+        font-size: 1rem;
+        letter-spacing: -0.01em;
+      }
+      .card p {
+        margin: 0;
+        color: var(--muted);
+        font-size: 0.92rem;
+      }
+      .stats {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+        gap: 14px;
+        margin-top: 26px;
+      }
+      .stat {
+        text-align: center;
+        padding: 18px 12px;
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        background: var(--card);
+      }
+      .stat strong {
+        display: block;
+        font-size: 1.2rem;
+        letter-spacing: -0.02em;
+      }
+      .stat span {
+        font-size: 0.8rem;
+        color: var(--muted);
+      }
+      .langs {
+        margin-top: 26px;
+        color: var(--muted);
+        font-size: 0.92rem;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 22px;
+        font-size: 0.92rem;
+      }
+      th,
+      td {
+        text-align: left;
+        padding: 11px 12px;
+        border-bottom: 1px solid var(--line);
+      }
+      th {
+        color: var(--muted);
+        font-weight: 600;
+        font-size: 0.8rem;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+      }
+      .pill {
+        display: inline-block;
+        padding: 2px 9px;
+        border-radius: 999px;
+        font-size: 0.75rem;
+        border: 1px solid var(--line);
+        color: var(--muted);
+      }
+      .pill.done {
+        color: var(--accent-2);
+        border-color: color-mix(in srgb, var(--accent-2) 40%, transparent);
+      }
+      footer {
+        margin-top: 56px;
+        padding: 28px 0 40px;
+        border-top: 1px solid var(--line);
+        color: var(--muted);
+        font-size: 0.86rem;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        justify-content: space-between;
+      }
+      footer a {
+        color: var(--accent);
+        text-decoration: none;
+      }
+      .banner {
+        margin-top: 18px;
+        border: 1px solid var(--line);
+        background: var(--card);
+        border-radius: 14px;
+        padding: 14px 18px;
+        font-size: 0.9rem;
+        color: var(--muted);
+      }
+      .banner strong {
+        color: var(--fg);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header>
+        <a class="brand" href="./">Cumulo<span>.</span></a>
+        <nav>
+          <a href="#features">Features</a>
+          <a href="#security">Privacy</a>
+          <a href="#status">Status</a>
+          <a href="https://github.com/ErdalBirinci/Cumulo">GitHub</a>
+        </nav>
+      </header>
+
+      <main>
+        <section class="hero" style="padding-top: 72px">
+          <span class="badge">Phase 3 live · three clouds, one index</span>
+          <h1>All your clouds.<span>One calm place.</span></h1>
+          <p class="lead">
+            Cumulo joins Google Drive, Dropbox and OneDrive into one fast browser. Connect your
+            accounts, let Cumulo index the names, and stop app-hopping to find a file.
+          </p>
+          <div class="cta">
+            <a class="btn btn-primary" href="https://github.com/ErdalBirinci/Cumulo">
+              View the source on GitHub
+            </a>
+            <a class="btn btn-outline" href="#status">See what works</a>
+          </div>
+          <p class="note">Read-only access · AES-256-GCM tokens · No file contents stored</p>
+        </section>
+
+        <div class="banner">
+          <strong>This page is a static project overview.</strong> The full Cumulo app is a Next.js
+          server with PostgreSQL and Redis, so it runs on your own machine or a server. GitHub Pages
+          hosts this introduction only. The
+          <a href="https://github.com/ErdalBirinci/Cumulo#quick-start">quick start</a> in the README
+          shows how to run the app.
+        </div>
+
+        <section id="features">
+          <p class="eyebrow">What it does</p>
+          <h2>Everything you need to stop juggling tabs</h2>
+          <p class="sub">
+            One index of every file, in every cloud. Search it, filter it, watch a sync, and keep
+            your tokens locked.
+          </p>
+          <div class="grid">
+            <div class="card">
+              <h3>Every file in one list</h3>
+              <p>
+                Drive, Dropbox and OneDrive side by side. Filter to one provider, or to one account,
+                without leaving the page.
+              </p>
+            </div>
+            <div class="card">
+              <h3>One search across all clouds</h3>
+              <p>
+                Type two letters and Cumulo queries its own index, not each provider. Results come
+                back without a network round-trip.
+              </p>
+            </div>
+            <div class="card">
+              <h3>Delta sync, not full rescans</h3>
+              <p>
+                After the first walk Cumulo asks what changed, applies one page per transaction, and
+                saves the new cursor after each page.
+              </p>
+            </div>
+            <div class="card">
+              <h3>Sync runs in the background</h3>
+              <p>
+                A BullMQ worker walks large accounts outside the request. A run stops at the file
+                cap, keeps its cursor and continues on the next click.
+              </p>
+            </div>
+            <div class="card">
+              <h3>Duplicate finder</h3>
+              <p>
+                Find the same file stored twice across accounts, using the metadata index only.
+              </p>
+            </div>
+            <div class="card">
+              <h3>Progress you can watch</h3>
+              <p>
+                The accounts page reads the run row and shows files seen so far. When a run ends, the
+                list refreshes once.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <section id="security">
+          <p class="eyebrow">Privacy by default</p>
+          <h2>A hub, not a storage service</h2>
+          <p class="sub">
+            Cumulo keeps metadata and encrypted tokens. Your files stay in Google Drive, Dropbox and
+            OneDrive, under your control.
+          </p>
+          <div class="grid">
+            <div class="card">
+              <h3>Metadata only</h3>
+              <p>Names, folders, sizes, dates and hashes power the index. Not contents.</p>
+            </div>
+            <div class="card">
+              <h3>Keys stay out of the database</h3>
+              <p>
+                Storage tokens are sealed with AES-256-GCM and bound to their account id. Rotate keys
+                without a migration.
+              </p>
+            </div>
+            <div class="card">
+              <h3>Disconnect means disconnect</h3>
+              <p>
+                Cumulo revokes the token, deletes that account's index rows and leaves the cloud
+                untouched.
+              </p>
+            </div>
+            <div class="card">
+              <h3>Your data, your call</h3>
+              <p>
+                Download your data or delete your account from the privacy settings. Every sensitive
+                action is audited.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <section>
+          <p class="eyebrow">Under the hood</p>
+          <h2>A small, honest stack</h2>
+          <p class="sub">
+            Typed edges, one index, and jobs that can pause. The whole project is one npm workspace.
+          </p>
+          <div class="stats">
+            <div class="stat"><strong>3</strong><span>clouds in one index</span></div>
+            <div class="stat"><strong>0</strong><span>bytes of file contents stored</span></div>
+            <div class="stat"><strong>AES-256</strong><span>GCM on every stored token</span></div>
+            <div class="stat"><strong>6</strong><span>interface languages</span></div>
+          </div>
+          <div class="grid">
+            <div class="card">
+              <h3>Next.js 16 · React 19</h3>
+              <p>
+                App Router, server actions and streamed UI. Six languages ship in the same build,
+                with English as the default.
+              </p>
+            </div>
+            <div class="card">
+              <h3>PostgreSQL 16 · Prisma 6</h3>
+              <p>
+                One metadata index per user, unique account keys and a per-account advisory lock.
+              </p>
+            </div>
+            <div class="card">
+              <h3>BullMQ · Redis</h3>
+              <p>
+                A worker runs the same sync engine as the web app, with the same caps and one job
+                per run.
+              </p>
+            </div>
+            <div class="card">
+              <h3>Provider package</h3>
+              <p>
+                One interface over three APIs. Adapters own auth, paging, deltas, quotas and mapped
+                errors.
+              </p>
+            </div>
+          </div>
+          <p class="langs">
+            Languages: English (default), Türkçe, Deutsch, Español, Français, العربية.
+          </p>
+        </section>
+
+        <section id="status">
+          <p class="eyebrow">Roadmap</p>
+          <h2>What works, and what comes next</h2>
+          <p class="sub">
+            Done means tested end to end. Next means the code is being written now.
+          </p>
+          <table>
+            <thead>
+              <tr>
+                <th>Phase</th>
+                <th>Scope</th>
+                <th>State</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>0</td>
+                <td>Architecture, schema, env list, provider verification</td>
+                <td><span class="pill done">Done</span></td>
+              </tr>
+              <tr>
+                <td>1</td>
+                <td>Monorepo, Docker, Prisma, auth, app shell, i18n, theming</td>
+                <td><span class="pill done">Done</span></td>
+              </tr>
+              <tr>
+                <td>2</td>
+                <td>Provider abstraction, Google Drive adapter, connect flow, browser</td>
+                <td><span class="pill done">Done</span></td>
+              </tr>
+              <tr>
+                <td>3</td>
+                <td>Dropbox and OneDrive adapters, delta sync, cross-account search, worker</td>
+                <td><span class="pill done">Done</span></td>
+              </tr>
+              <tr>
+                <td>4</td>
+                <td>File operations, streaming transfers, share links</td>
+                <td><span class="pill">Next</span></td>
+              </tr>
+              <tr>
+                <td>5</td>
+                <td>Previews, storage analytics, duplicate finder, accessibility polish</td>
+                <td><span class="pill">Planned</span></td>
+              </tr>
+              <tr>
+                <td>6</td>
+                <td>End-to-end tests, security review, deployment guide</td>
+                <td><span class="pill">Planned</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </section>
+      </main>
+
+      <footer>
+        <span>Cumulo — one calm place for all your clouds.</span>
+        <span>
+          <a href="https://github.com/ErdalBirinci/Cumulo">Source code</a> ·
+          <a href="https://github.com/ErdalBirinci/Cumulo/blob/main/README.md">README</a>
+        </span>
+      </footer>
+    </div>
+  </body>
+</html>
