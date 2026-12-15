@@ -11,6 +11,9 @@
 # (and once for the worker): generate it with `openssl rand -base64 32` and paste it as
 # {"1":"<value>"}. OAuth client ids/secrets and SMTP are optional; add them later in the
 # dashboard under Environment. See docs/DEPLOYMENT.md.
+#
+# No payment method? Remove the cumulo-worker block (workers have no free plan). The web app
+# then runs "Sync now" in its own process because no worker heartbeat is found in Redis.
 
 databases:
   - name: cumulo-postgres

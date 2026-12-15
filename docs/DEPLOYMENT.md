@@ -85,6 +85,27 @@ Add the client ids and secrets in **Environment** on both `cumulo-web` and `cumu
 Webhook URLs: `https://<web-service-name>.onrender.com/api/webhooks/dropbox` and
 `https://<web-service-name>.onrender.com/api/webhooks/microsoft`.
 
+### Redeploying an API-created service
+
+When a service is created through the Render API with the public GitHub URL, Render does not
+install its GitHub app, so `autoDeployTrigger: commit` has no effect. After a push, deploy the
+latest commit from the dashboard (**Manual Deploy → Deploy latest commit**) or with the API:
+
+```bash
+curl -X POST "https://api.render.com/v1/services/<service-id>/deploys" \
+  -H "Authorization: Bearer $RENDER_API_KEY" -H "Content-Type: application/json" \
+  -d '{"commitId":"<git-sha>"}'
+```
+
+If you create the stack from the Blueprint dashboard after connecting GitHub, every push to
+`main` deploys on its own.
+
+### Behaviour without a worker
+
+When the worker is absent (no `cumulo:worker:heartbeat` key in Redis), **Sync now** runs the sync
+engine inside the web process after the response, with the same caps. Scheduled sweeps, token
+refresh and webhook processing still need the worker.
+
 ### Free-plan limits
 
 Render's free instances have limits that matter for a real deployment:
