@@ -261,6 +261,10 @@ docs                architecture, provider verification
 Docker: `docker-compose.yml` runs `postgres`, `redis`, `web` and `worker`. `infra/Dockerfile` has
 two targets, `web` and `worker`.
 
+Deploying: [`render.yaml`](render.yaml) defines the web service, the worker, PostgreSQL and Redis
+for Render. Step-by-step instructions for Render and for a VPS are in
+[`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
+
 ## Security notes
 
 - Session cookies are HttpOnly, Secure in production, SameSite=Lax (Better Auth defaults).
