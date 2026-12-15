@@ -185,6 +185,7 @@ for (const dir of ["landing", "icons"]) {
   }
 }
 fs.copyFileSync(path.join(webDir, "src/app/icon.svg"), path.join(siteDir, "icon.svg"));
+fs.copyFileSync(path.join(publicDir, "favicon.ico"), path.join(siteDir, "favicon.ico"));
 fs.rmSync(path.join(siteDir, "assets"), { recursive: true, force: true });
 
 fs.mkdirSync(siteDir, { recursive: true });
