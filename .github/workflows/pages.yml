@@ -5,7 +5,9 @@ on:
     branches: [main]
     paths:
       - "site/**"
+      - "scripts/build-pages-site.mjs"
       - ".github/workflows/pages.yml"
+      - "apps/web/**"
   workflow_dispatch:
 
 permissions:
@@ -20,12 +22,50 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
+    env:
+      NODE_ENV: production
+      APP_URL: http://localhost:3000
+      BETTER_AUTH_URL: http://localhost:3000
+      BETTER_AUTH_TRUSTED_ORIGINS: http://localhost:3000
+      # Test-only values for the local server that the snapshot is captured from.
+      BETTER_AUTH_SECRET: pages-build-only-secret-not-used-anywhere-else
+      TOKEN_ENCRYPTION_KEYS: '{"1":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="}'
+      TOKEN_ENCRYPTION_CURRENT_KEY_VERSION: "1"
+      DATABASE_URL: postgresql://cumulo:cumulo@localhost:5432/cumulo?schema=public
     steps:
       - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --include=dev
+
+      - name: Generate the Prisma client
+        run: npx prisma generate
+
+      - name: Build the web app
+        run: npm run build
+
+      - name: Install the Playwright browser
+        run: npx playwright install --with-deps chromium
+
+      - name: Capture the landing page into site/
+        # The Pages page is a copy of the app's landing page, so the two designs stay the same.
+        run: |
+          npm run start --workspace cumulo-web > /tmp/cumulo-web.log 2>&1 &
+          for i in $(seq 1 60); do
+            if curl -fsS -o /dev/null http://localhost:3000/en; then break; fi
+            sleep 2
+          done
+          curl -fsS -o /dev/null http://localhost:3000/en
+          node scripts/build-pages-site.mjs
 
       - uses: actions/configure-pages@v5
 

@@ -4,14 +4,17 @@
  * to the worker location. It caches the shell so the page opens offline.
  */
 
-const CACHE = "cumulo-site-v1";
+const CACHE = "cumulo-site-v2";
 const PRECACHE = [
   "./",
   "./index.html",
   "./manifest.webmanifest",
   "./icons/icon-192.png",
   "./icons/icon-512.png",
-  "./assets/og-en.png",
+  "./icons/apple-touch-icon.png",
+  "./landing/cumulus-day.jpg",
+  "./landing/cumulus-night.jpg",
+  "./landing/og-en.png",
 ];
 
 self.addEventListener("install", (event) => {
