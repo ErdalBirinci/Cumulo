@@ -22,7 +22,8 @@ jobs:
           cache: npm
 
       - name: Install dependencies
-        run: npm ci
+        # NODE_ENV=production in the e2e job would otherwise skip devDependencies (Tailwind PostCSS).
+        run: npm ci --include=dev
 
       - name: Generate the Prisma client
         # The client must exist before any typecheck or test that imports @cumulo/db.
@@ -90,7 +91,8 @@ jobs:
           cache: npm
 
       - name: Install dependencies
-        run: npm ci
+        # NODE_ENV=production in the e2e job would otherwise skip devDependencies (Tailwind PostCSS).
+        run: npm ci --include=dev
 
       - name: Generate the Prisma client
         run: npx prisma generate
