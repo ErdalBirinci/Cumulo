@@ -4,7 +4,7 @@
  * to the worker location. It caches the shell so the page opens offline.
  */
 
-const CACHE = "cumulo-site-v4";
+const CACHE = "cumulo-site-v5";
 const PRECACHE = [
   "./",
   "./favicon.ico",

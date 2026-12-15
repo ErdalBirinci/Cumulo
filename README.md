@@ -14,6 +14,7 @@ File contents always stream through and are never written to Cumulo storage.
 [![Prisma 6](https://img.shields.io/badge/Prisma-6-2D3748?logo=prisma&logoColor=white)](https://www.prisma.io)
 [![PWA](https://img.shields.io/badge/PWA-installable-5A0FC8?logo=pwa&logoColor=white)](https://web.dev/explore/progressive-web-apps)
 [![i18n](https://img.shields.io/badge/i18n-6%20languages-0EA5E9)](https://next-intl.dev)
+[![License: MIT](https://img.shields.io/badge/License-MIT-3DA639)](LICENSE)
 
 **Status: Phase 3 complete.** Accounts, sign-in, the app shell, the provider package with three
 adapters (Google Drive, Dropbox, OneDrive), the OAuth connect flow, a read-only unified browser,
@@ -47,6 +48,7 @@ incremental delta sync, cross-account search and a BullMQ worker that runs the s
 - [Delta sync](#delta-sync)
 - [Cross-account search](#cross-account-search)
 - [Known limitations (Phase 3)](#known-limitations-phase-3)
+- [License](#license)
 
 ## Screenshots
 
@@ -612,3 +614,7 @@ later phase.
   replaces it with a nonce.
 - Password reset and email codes are hidden because no mailer is configured. Add `SMTP_URL` and
   Better Auth's mail hooks in a later phase.
+
+## License
+
+MIT © 2026 [Erdal Birinci](https://github.com/ErdalBirinci). See [LICENSE](LICENSE).

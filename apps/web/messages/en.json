@@ -202,6 +202,7 @@
       "stack": "Under the hood",
       "roadmap": "Roadmap",
       "privacy": "Privacy",
+      "license": "MIT License",
       "security": "Security",
       "signIn": "Sign in",
       "note": "Read-only scopes · encrypted tokens · metadata only"

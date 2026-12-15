@@ -127,6 +127,16 @@ export async function SiteFooter() {
               </Link>
             </li>
             <li>
+              <a
+                href="https://github.com/ErdalBirinci/Cumulo/blob/main/LICENSE"
+                target="_blank"
+                rel="noreferrer"
+                className={linkClass}
+              >
+                {t("license")}
+              </a>
+            </li>
+            <li>
               <Link href="/login" className={linkClass}>
                 {t("signIn")}
               </Link>

@@ -1,6 +1,7 @@
 {
   "name": "cumulo",
   "version": "0.1.0",
+  "license": "MIT",
   "private": true,
   "description": "Cumulo — one calm place for all your clouds.",
   "workspaces": [
