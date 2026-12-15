@@ -1,17 +1,176 @@
 # Cumulo
 
-One calm place for all your clouds. Cumulo connects Google Drive, Dropbox and Microsoft OneDrive
+<img src="docs/screenshots/landing-light.jpg" alt="Cumulo landing page: All your clouds. One calm place." width="100%">
+
+**One calm place for all your clouds.** Cumulo connects Google Drive, Dropbox and Microsoft OneDrive
 and shows every file in one browser, with search, transfers and clear provider badges.
 
 Cumulo is a hub, not a storage service. It stores **file metadata** and **encrypted OAuth tokens**.
 File contents always stream through and are never written to Cumulo storage.
+
+[![Next.js 16](https://img.shields.io/badge/Next.js-16-000000?logo=nextdotjs&logoColor=white)](https://nextjs.org)
+[![TypeScript strict](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
+[![PostgreSQL 16](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)](https://www.postgresql.org)
+[![Prisma 6](https://img.shields.io/badge/Prisma-6-2D3748?logo=prisma&logoColor=white)](https://www.prisma.io)
+[![PWA](https://img.shields.io/badge/PWA-installable-5A0FC8?logo=pwa&logoColor=white)](https://web.dev/explore/progressive-web-apps)
+[![i18n](https://img.shields.io/badge/i18n-6%20languages-0EA5E9)](https://next-intl.dev)
 
 **Status: Phase 3 complete.** Accounts, sign-in, the app shell, the provider package with three
 adapters (Google Drive, Dropbox, OneDrive), the OAuth connect flow, a read-only unified browser,
 incremental delta sync, cross-account search and a BullMQ worker that runs the sync jobs work. See
 [Phase status](#phase-status) and [Running the worker](#running-the-worker).
 
+**Live:** [app on Render](https://cumulo-web.onrender.com/en) ·
+[static overview on GitHub Pages](https://erdalbirinci.github.io/Cumulo/) (six languages)
+
 ---
+
+## Contents
+
+- [Screenshots](#screenshots)
+- [What Cumulo does](#what-cumulo-does)
+- [How it works](#how-it-works)
+- [Architecture](#architecture)
+- [Stack](#stack)
+- [Quick start](#quick-start)
+- [Environment](#environment)
+- [Registering the OAuth apps](#registering-the-oauth-apps)
+- [Push notifications (webhooks)](#push-notifications-webhooks)
+- [Adding a new provider](#adding-a-new-provider)
+- [Project layout](#project-layout)
+- [Static overview site (GitHub Pages)](#static-overview-site-github-pages)
+- [Progressive web app (PWA)](#progressive-web-app-pwa)
+- [Security notes](#security-notes)
+- [Testing](#testing)
+- [Phase status](#phase-status)
+- [Large-account sync](#large-account-sync)
+- [Delta sync](#delta-sync)
+- [Cross-account search](#cross-account-search)
+- [Known limitations (Phase 3)](#known-limitations-phase-3)
+
+## Screenshots
+
+The screenshots come from a local production build with a fresh demo account. The app screens show
+the empty state because no cloud is connected there.
+
+### Landing page
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/landing-light.jpg" alt="Landing page in light theme"></td>
+    <td width="50%"><img src="docs/screenshots/landing-dark.jpg" alt="Landing page in dark theme"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Light theme</sub></td>
+    <td align="center"><sub>Dark theme</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/landing-mobile.jpg" alt="Landing page on a phone"></td>
+    <td width="50%"><img src="docs/screenshots/landing-tr.jpg" alt="Landing page in Turkish"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Phone layout</sub></td>
+    <td align="center"><sub>Turkish, one of six languages</sub></td>
+  </tr>
+</table>
+
+### Inside the app
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/files.png" alt="All files screen with no cloud connected"></td>
+    <td width="50%"><img src="docs/screenshots/settings-accounts.png" alt="Connected accounts screen with provider cards"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>All files: one list for every cloud</sub></td>
+    <td align="center"><sub>Connected accounts: one card per provider</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/search.png" alt="Search screen with provider and type filters"></td>
+    <td width="50%"><img src="docs/screenshots/settings-activity.png" alt="Activity log screen"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Search across every account, with filters</sub></td>
+    <td align="center"><sub>Activity log: every sensitive action</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/login.png" alt="Sign in screen"></td>
+    <td width="50%"><img src="docs/screenshots/signup.png" alt="Create account screen"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Sign in</sub></td>
+    <td align="center"><sub>Create an account</sub></td>
+  </tr>
+</table>
+
+### Landing sections
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/section-features.jpg" alt="Features section"></td>
+    <td width="50%"><img src="docs/screenshots/section-how.jpg" alt="How it works section"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>What it does</sub></td>
+    <td align="center"><sub>How it works</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/section-security.jpg" alt="Privacy and security section"></td>
+    <td width="50%"><img src="docs/screenshots/section-roadmap.jpg" alt="Roadmap section"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Privacy by default</sub></td>
+    <td align="center"><sub>Roadmap</sub></td>
+  </tr>
+</table>
+
+## What Cumulo does
+
+- **One list for every cloud.** Google Drive, Dropbox and OneDrive side by side. Filter to one
+  provider or one account without leaving the page.
+- **One search across all accounts.** Cumulo queries its own Postgres index, not each provider, so
+  results come back without a network round-trip. Names and paths only; content search is a later
+  phase.
+- **Delta sync, not full rescans.** After the first walk Cumulo asks each provider what changed,
+  applies one page per transaction and saves the new cursor after each page.
+- **Sync runs in the background.** A BullMQ worker walks large accounts outside the request. A run
+  that stops at a cap keeps its cursor and continues on the next click.
+- **Progress you can watch.** The accounts page reads the run row and shows files seen so far.
+- **Tokens sealed with AES-256-GCM.** Each token is encrypted with a key that never touches the
+  database and is bound to its account id. Rotate keys without a migration.
+- **Read-only by design.** All three providers request read-only scopes in Phase 3. Write access
+  arrives in Phase 4.
+- **Installable and translated.** A progressive web app in six languages (English, Turkish, German,
+  Spanish, French, Arabic) with light and dark themes.
+
+## How it works
+
+1. **Connect.** Pick a cloud and finish on the provider's own consent screen. Cumulo asks for
+   read-only scopes and stores encrypted tokens only.
+2. **Index.** Cumulo walks the tree breadth-first and stores names, folders, sizes, dates and
+   checksums. A cursor saves after every page.
+3. **Find and move.** Search every cloud at once, filter to one account, and open a file at its
+   provider. Streaming transfers come next.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  Browser["Browser<br/>Next.js UI, PWA"] --> Web["cumulo-web<br/>route handlers, Better Auth"]
+  Web --> DB[("PostgreSQL<br/>metadata, users, tokens")]
+  Web --> Redis[("Redis<br/>BullMQ queues, cache")]
+  Redis --> Worker["cumulo-worker<br/>sync and webhook jobs"]
+  Worker --> DB
+  Web --> Providers["Google Drive<br/>Dropbox<br/>Microsoft OneDrive"]
+  Worker --> Providers
+  Providers -.->|"webhooks"| Web
+```
+
+- `apps/web` renders the UI and owns auth, the API routes and the OAuth callbacks.
+- `apps/worker` consumes the `sync` queue and runs the same engine as the web fallback.
+- `packages/providers` holds the `StorageProvider` interface and one adapter per vendor.
+- `packages/db` wraps Prisma; `packages/core` holds logging, errors and token crypto.
+- File bytes never enter Cumulo storage: the browser and the worker stream them from the provider.
 
 ## Stack
 
@@ -25,7 +184,7 @@ incremental delta sync, cross-account search and a BullMQ worker that runs the s
 | Queue | BullMQ + Redis (worker process) |
 | Auth | Better Auth 1.7: email + password, Google, Microsoft, TOTP 2FA, database sessions |
 | i18n | next-intl, six languages: English (default), Turkish, German, Spanish, French, Arabic |
-| Tests | Vitest (unit), Playwright (E2E, Phase 6) |
+| Tests | Vitest (unit), Playwright (E2E) |
 
 Deviations from the original stack list, with reasons:
 
@@ -252,10 +411,14 @@ apps/web            cumulo-web — Next.js UI, route handlers, Better Auth
 apps/worker         cumulo-worker — BullMQ consumers
 packages/core       logging, error model, AES-256-GCM token crypto (+ tests)
 packages/db         Prisma client and repositories
-packages/providers  StorageProvider interface, registry, Google Drive adapter (+ tests)
+packages/providers  StorageProvider interface, registry, three adapters (+ tests)
+packages/sync       sync engine shared by the worker and the web fallback
 prisma              schema and migrations
+e2e                 Playwright tests (landing, PWA install, smoke, webhooks)
+scripts             build-pages-site.mjs — static overview site for GitHub Pages
+site                generated static landing page, six languages
 infra               Dockerfile, postgres init SQL
-docs                architecture, provider verification
+docs                architecture, provider verification, deployment, screenshots
 ```
 
 Docker: `docker-compose.yml` runs `postgres`, `redis`, `web` and `worker`. `infra/Dockerfile` has
@@ -263,7 +426,32 @@ two targets, `web` and `worker`.
 
 Deploying: [`render.yaml`](render.yaml) defines the web service, the worker, PostgreSQL and Redis
 for Render. Step-by-step instructions for Render and for a VPS are in
-[`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
+[`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md). The Phase 0 design record is in
+[`docs/PHASE-0-ARCHITECTURE.md`](docs/PHASE-0-ARCHITECTURE.md).
+
+## Static overview site (GitHub Pages)
+
+[`site/`](site) is a static copy of the landing page, published at
+https://erdalbirinci.github.io/Cumulo/. It exists so the project has a fast, dependency-free
+overview page.
+
+- `scripts/build-pages-site.mjs` captures `/en`, `/tr`, `/de`, `/es`, `/fr` and `/ar` from a running
+  production build, inlines the compiled stylesheet, copies the images and icons, and strips the
+  Next.js runtime. Each language is written to `site/<locale>/index.html`; English also stays at
+  `site/index.html`.
+- The language menu on the static page links to the static page of that language. Sign in, sign up
+  and privacy links go to the live app.
+- `.github/workflows/pages.yml` rebuilds the copy on every change to `apps/web`, `site`, the build
+  script or the workflow, then deploys it. The static design cannot drift from the app.
+- `site/sw.js` caches the six pages, the manifest, the icons and the landing images for offline use.
+
+To rebuild it by hand:
+
+```bash
+npm run build
+npm run start --workspace cumulo-web        # serves http://127.0.0.1:3000
+node scripts/build-pages-site.mjs           # writes site/
+```
 
 ## Progressive web app (PWA)
 
@@ -314,6 +502,20 @@ deletes older caches when it activates.
   is the first example.
 - `/api/health` returns a database probe only, never configuration.
 
+## Testing
+
+```bash
+npm run test          # Vitest: 84 unit tests across 7 files
+npx playwright test   # Playwright: 10 end-to-end tests in 4 files
+```
+
+- Unit tests cover token crypto, provider mappers, the sync engine, env validation and the provider
+  registry.
+- Playwright covers the landing page, the PWA install button, sign-in and the signed-in screens, and
+  the webhook routes. It needs the app on `http://localhost:3000` and the same database.
+- CI (`.github/workflows/ci.yml`) runs `verify` (typecheck, lint, unit tests, build) and `e2e` on
+  every push and pull request.
+
 ## Phase status
 
 | Phase | Scope | State |
@@ -324,7 +526,7 @@ deletes older caches when it activates.
 | 3 | Dropbox + OneDrive adapters, delta sync, cross-account search | Done |
 | 4 | File operations, streaming transfers, share links | — |
 | 5 | Previews, storage analytics, duplicate finder, a11y, Turkish polish | — |
-| 6 | E2E tests, security review, deployment guide | — |
+| 6 | E2E tests, security review, deployment guide | In progress: E2E tests and the deployment guide exist; the security review is open |
 
 ## Large-account sync
 
