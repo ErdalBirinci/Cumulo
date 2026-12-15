@@ -265,6 +265,39 @@ Deploying: [`render.yaml`](render.yaml) defines the web service, the worker, Pos
 for Render. Step-by-step instructions for Render and for a VPS are in
 [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
 
+## Progressive web app (PWA)
+
+Cumulo is installable as a progressive web app. The manifest is served at
+`/manifest.webmanifest` (`apps/web/src/app/manifest.ts`): standalone display, start URL `/en`,
+and 192px, 512px and maskable icons. The **Install app** button in the landing header and the app
+top bar appears only when the browser offers an install prompt. Browsers that do not offer the
+prompt keep the button hidden.
+
+| Device | How to install |
+|---|---|
+| Android (Chrome, Edge) | Tap **Install app**, or browser menu → **Install app** |
+| iPhone, iPad (Safari) | Share → **Add to Home Screen**. Safari sends no install prompt, so the button stays hidden |
+| Windows, macOS, Linux, ChromeOS (Chrome, Edge) | Install icon in the address bar, or the **Install app** button |
+| macOS (Safari 17+) | **File → Add to Dock** |
+| Firefox | No install prompt; the app still runs in a normal tab |
+
+The install prompt needs HTTPS (or `localhost`) and a registered service worker. The service
+worker registers in production builds only.
+
+### Service worker cache
+
+`apps/web/public/sw.js` is the service worker. Its cache is named `cumulo-shell-v1` and holds:
+
+- `/offline.html` — the page shown when a navigation request fails because there is no network.
+- `/icons/icon-192.png` and `/icons/icon-512.png` — install icons, cached at install.
+- Static files fetched at runtime: `/_next/static/*` (JavaScript and CSS bundles), `/icons/*` and
+  `/landing/*` (landing images). These are served from the cache first and stored after the first
+  fetch.
+
+It does not cache `/api/*` responses, signed-in HTML or any other page. Page requests always go
+to the network first; the cached `/offline.html` is used only when that fails. An upgraded worker
+deletes older caches when it activates.
+
 ## Security notes
 
 - Session cookies are HttpOnly, Secure in production, SameSite=Lax (Better Auth defaults).
