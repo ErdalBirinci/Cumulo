@@ -11,6 +11,7 @@ import { prisma, Prisma } from "@cumulo/db";
 import { clientIp, writeAuditLog } from "@/lib/audit";
 import { getSession } from "@/lib/session";
 import { enqueueSyncRun } from "@/lib/sync-queue";
+import { readWorkerHealth } from "@/lib/worker-health";
 import { disconnectAccount } from "./disconnect";
 import { runSyncRun, startSyncRun } from "./sync";
 
@@ -61,10 +62,13 @@ export async function syncAccountAction(formData: FormData): Promise<void> {
     const started = await startSyncRun({ userId, accountId: form.accountId });
     if (started.started) {
       const { runId } = started;
-      const queued = await enqueueSyncRun({ userId, accountId: form.accountId, runId });
+      // A job added to Redis with no worker around would wait forever. Only queue when the worker
+      // heartbeat is fresh; otherwise run the same engine in this process after the response.
+      const workerAlive = (await readWorkerHealth())?.alive ?? false;
+      const queued = workerAlive && (await enqueueSyncRun({ userId, accountId: form.accountId, runId }));
       if (!queued) {
-        // No Redis (or it did not answer): run after the response instead. The run claim makes a
-        // double execution harmless if the job also reaches the worker later.
+        // No Redis, no worker, or the queue did not answer: run after the response instead. The
+        // run claim makes a double execution harmless if the job also reaches the worker later.
         after(async () => {
           try {
             await runSyncRun({ userId, accountId: form.accountId, runId });
