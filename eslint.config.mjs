@@ -33,6 +33,20 @@ export default tseslint.config(
     },
   },
   {
+    // Build scripts run in Node, with browser code inside page.evaluate() callbacks.
+    files: ["scripts/**/*.mjs"],
+    languageOptions: {
+      globals: {
+        process: "readonly",
+        console: "readonly",
+        Buffer: "readonly",
+        URL: "readonly",
+        document: "readonly",
+        location: "readonly",
+      },
+    },
+  },
+  {
     rules: {
       "@typescript-eslint/no-explicit-any": "error",
       "@typescript-eslint/no-unused-vars": [
