@@ -14,7 +14,8 @@
     "loading": "Yükleniyor…",
     "laterPhase": "Sonraki bir aşamada kullanılabilir",
     "optional": "isteğe bağlı",
-    "skipToContent": "İçeriğe geç"
+    "skipToContent": "İçeriğe geç",
+    "installApp": "Uygulamayı yükle"
   },
   "nav": {
     "allFiles": "Tüm dosyalar",

@@ -2,6 +2,7 @@ import { Grid2X2, List, Menu, Search, Upload } from "lucide-react";
 import { getLocale, getTranslations } from "next-intl/server";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { InstallAppButton } from "./install-app-button";
 import { LocaleSwitcher } from "./locale-switcher";
 import { ThemeToggle } from "./theme-toggle";
 import { UserMenu } from "./user-menu";
@@ -69,6 +70,7 @@ export async function TopBar({ user }: { user: { name: string | null; email: str
       </div>
 
       <div className="flex items-center gap-1">
+        <InstallAppButton />
         <LocaleSwitcher />
         <ThemeToggle />
         <UserMenu name={user.name} email={user.email} />

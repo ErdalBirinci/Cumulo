@@ -14,7 +14,8 @@
     "loading": "Loading…",
     "laterPhase": "Available in a later phase",
     "optional": "optional",
-    "skipToContent": "Skip to content"
+    "skipToContent": "Skip to content",
+    "installApp": "Install app"
   },
   "nav": {
     "allFiles": "All files",

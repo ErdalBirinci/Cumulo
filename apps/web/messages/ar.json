@@ -14,7 +14,8 @@
     "loading": "جارٍ التحميل…",
     "laterPhase": "متاح في مرحلة لاحقة",
     "optional": "اختياري",
-    "skipToContent": "تخطَّ إلى المحتوى"
+    "skipToContent": "تخطَّ إلى المحتوى",
+    "installApp": "تثبيت التطبيق"
   },
   "nav": {
     "allFiles": "كل الملفات",

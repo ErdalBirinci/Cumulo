@@ -1,5 +1,6 @@
 import { getTranslations } from "next-intl/server";
 import { CumuloLogo } from "@/components/brand/logo";
+import { InstallAppButton } from "@/components/layout/install-app-button";
 import { LocaleSwitcher } from "@/components/layout/locale-switcher";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { buttonVariants } from "@/components/ui/button";
@@ -59,6 +60,7 @@ export async function SiteHeader() {
           <span className="hidden min-[360px]:inline-flex">
             <ThemeToggle />
           </span>
+          <InstallAppButton />
           <Link
             href="/login"
             className={cn(
