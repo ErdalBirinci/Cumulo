@@ -1,0 +1,18 @@
+{
+  "id": "./",
+  "name": "Cumulo — All your clouds. One calm place.",
+  "short_name": "Cumulo",
+  "description": "Cumulo joins Google Drive, Dropbox and OneDrive into one calm browser. Read-only access, encrypted tokens, no file contents stored.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#04101f",
+  "theme_color": "#0b1220",
+  "categories": ["productivity", "utilities"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

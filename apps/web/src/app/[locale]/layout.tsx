@@ -1,12 +1,21 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { NextIntlClientProvider } from "next-intl";
 import { getMessages, getTranslations, setRequestLocale } from "next-intl/server";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { AppProviders } from "@/components/providers";
+import { PwaRegister } from "@/components/pwa-register";
 import { isLocale, localeDirection, routing } from "@/i18n/routing";
 import { env } from "@/lib/env";
 import "../globals.css";
+
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f2f9ff" },
+    { media: "(prefers-color-scheme: dark)", color: "#04101f" },
+  ],
+  viewportFit: "cover",
+};
 
 export function generateStaticParams() {
   return routing.locales.map((locale) => ({ locale }));
@@ -29,6 +38,15 @@ export async function generateMetadata({
     },
     description: t("tagline"),
     applicationName: "Cumulo",
+    appleWebApp: {
+      capable: true,
+      title: "Cumulo",
+      statusBarStyle: "default",
+    },
+    formatDetection: { telephone: false },
+    icons: {
+      apple: [{ url: "/icons/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
+    },
     robots: { index: true, follow: true },
     openGraph: {
       title: "Cumulo",
@@ -59,6 +77,7 @@ export default async function LocaleLayout({
     <html lang={locale} dir={localeDirection(locale)} suppressHydrationWarning>
       <body className="min-h-dvh bg-background text-foreground antialiased">
         <AppProviders>
+          <PwaRegister />
           <NextIntlClientProvider messages={messages} locale={locale} timeZone="UTC">
             <a
               href="#main"
